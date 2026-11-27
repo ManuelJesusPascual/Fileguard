@@ -15,7 +15,10 @@
 	<description>REST API that validates CSV files against a JSON schema and reports every error by row and column.</description>
 	<url/>
 	<licenses>
-		<license/>
+		<license>
+			<name>MIT</name>
+			<url>https://opensource.org/license/mit</url>
+		</license>
 	</licenses>
 	<developers>
 		<developer/>
