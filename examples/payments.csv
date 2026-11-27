@@ -1,0 +1,5 @@
+transaction_id,amount,customer_email
+1001,250.00,ana@example.com
+1002,0.00,luis@example.com
+1003,99.90,not-an-email
+1001,250.00,ana@example.com

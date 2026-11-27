@@ -1,0 +1,8 @@
+{
+  "columns": {
+    "transaction_id": { "required": true, "type": "integer", "min": 1 },
+    "amount": { "required": true, "type": "number", "min": 0.01, "max": 10000 },
+    "customer_email": { "required": true, "type": "email" }
+  },
+  "options": { "allowEmptyRows": false, "allowDuplicates": false }
+}

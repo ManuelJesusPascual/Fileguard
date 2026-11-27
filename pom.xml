@@ -12,7 +12,7 @@
 	<artifactId>fileguard</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>FileGuard API</name>
-	<description>FileGuard API is a lightweight Java Spring Boot service that validates CSV, JSON, and XML files against user-defined schemas, detecting errors, missing fields, type mismatches, and duplicates. Perfect for developers and teams who need automated file validation pipelines.</description>
+	<description>REST API that validates CSV files against a JSON schema and reports every error by row and column.</description>
 	<url/>
 	<licenses>
 		<license/>
