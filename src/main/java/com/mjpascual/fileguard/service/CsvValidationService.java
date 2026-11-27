@@ -8,6 +8,8 @@ import com.mjpascual.fileguard.model.ValidationResult;
 import com.mjpascual.fileguard.model.ValidationSchema;
 import com.mjpascual.fileguard.util.CsvParser;
 import com.mjpascual.fileguard.util.CsvUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -27,6 +29,9 @@ import static org.springframework.util.ObjectUtils.isEmpty;
  */
 @Service
 public class CsvValidationService {
+
+    private static final Logger log = LoggerFactory.getLogger(CsvValidationService.class);
+
     /**
      * Validates a CSV file against a provided validation schema.
      * The method parses the CSV file, iterates through each row, and checks each column
@@ -96,6 +101,8 @@ public class CsvValidationService {
             rowNumber++;
         }
 
+        // Counts only: cell values may be personal or financial data.
+        log.info("Validated CSV: {} rows, {} errors", rows.size(), errors.size());
         return new ValidationResult(errors.isEmpty(), errors);
     }
 

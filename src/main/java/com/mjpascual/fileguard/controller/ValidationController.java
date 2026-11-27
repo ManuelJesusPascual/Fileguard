@@ -1,21 +1,22 @@
 package com.mjpascual.fileguard.controller;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.ObjectMapper;
-import com.mjpascual.fileguard.model.ValidationError;
 import com.mjpascual.fileguard.model.ValidationResult;
 import com.mjpascual.fileguard.model.ValidationSchema;
 import com.mjpascual.fileguard.service.CsvValidationService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
-import java.util.List;
+import java.util.Locale;
 
 
 /**
@@ -29,8 +30,13 @@ import java.util.List;
 @RequestMapping("/api/")
 public class ValidationController {
 
-    @Autowired
-    CsvValidationService csvValidationService;
+    private final CsvValidationService csvValidationService;
+    private final ObjectMapper objectMapper;
+
+    public ValidationController(CsvValidationService csvValidationService, ObjectMapper objectMapper) {
+        this.csvValidationService = csvValidationService;
+        this.objectMapper = objectMapper;
+    }
 
     /**
      * Validates an uploaded CSV file against a provided schema.
@@ -46,37 +52,32 @@ public class ValidationController {
      * @param file the CSV file to validate, uploaded as multipart/form-data
      * @param schemaJson the validation schema as a JSON string, defining rules and constraints
      * @return a ValidationResult object containing validation status and any detected errors
-     * @throws JacksonException if the schema JSON cannot be parsed
+     * @throws ResponseStatusException if the file is not a CSV or the schema JSON cannot be parsed
      */
     @PostMapping(value = "/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ValidationResult validate(
             @RequestPart("file") MultipartFile file,
             @RequestPart("schema") String schemaJson
     ) {
-        ValidationResult result = new ValidationResult();
-        try {
-            String fileName = file.getOriginalFilename();
-            if (fileName == null || !fileName.toLowerCase().endsWith(".csv")) {
-                result.setValid(false);
-                result.setErrors(List.of(new ValidationError(0, "file", "Only CSV files are accepted")));
-                return result;
-            }
+        String fileName = file.getOriginalFilename();
+        if (fileName == null || !fileName.toLowerCase(Locale.ROOT).endsWith(".csv")) {
+            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only CSV files are accepted");
+        }
 
-            ObjectMapper mapper = new ObjectMapper();
-            ValidationSchema schema = mapper.readerFor(ValidationSchema.class)
+        return csvValidationService.validate(file, parseSchema(schemaJson));
+    }
+
+    private ValidationSchema parseSchema(String schemaJson) {
+        try {
+            return objectMapper.readerFor(ValidationSchema.class)
                     .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                     .readValue(schemaJson);
-
-            return csvValidationService.validate(file, schema);
-
+        } catch (UnrecognizedPropertyException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Unknown schema field: " + e.getPropertyName(), e);
         } catch (JacksonException e) {
-            result.setValid(false);
-            result.setErrors(List.of(new ValidationError(0, "schema", "Error parsing schema JSON: " + e.getOriginalMessage())));
-            return result;
-        } catch (Exception e) {
-            result.setValid(false);
-            result.setErrors(List.of(new ValidationError(0, "internal", "Unexpected error: " + e.getMessage())));
-            return result;
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Schema is not valid JSON or does not match the expected structure", e);
         }
     }
 }

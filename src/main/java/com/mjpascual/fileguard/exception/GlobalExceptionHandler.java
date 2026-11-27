@@ -1,37 +1,44 @@
 package com.mjpascual.fileguard.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import java.util.HashMap;
-import java.util.Map;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 
 /**
- * Global exception handler for the FileGuard API.
- *
- * This class intercepts exceptions thrown by REST controllers and transforms them
- * into standardized JSON error responses. It ensures that all unhandled exceptions
- * are caught and returned with appropriate HTTP status codes and error messages.
- *
+ * Turns every error into an RFC 9457 problem detail response.
+ * Standard Spring MVC errors (missing part, wrong content type, upload too large)
+ * are handled by the parent class.
  */
-@RestControllerAdvice(basePackages = "com.mjpascual.fileguard.controller")
-public class GlobalExceptionHandler {
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    /**
-     * This method serves as a catch-all handler for any exception that is not
-     * specifically handled elsewhere. It returns a standardized error response
-     * containing the exception message.
-     *
-     * @param ex the exception that was thrown
-     * @return a ResponseEntity containing a map with the error message and HTTP 400 status
-     */
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(InvalidInputException.class)
+    public ProblemDetail handleInvalidInput(InvalidInputException ex) {
+        log.warn("Rejected request with status 422");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String,String>> handleAll(Exception ex) {
-        Map<String,String> resp = new HashMap<>();
-        resp.put("error","Unexpected Error: " + ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(resp);
+    public ProblemDetail handleUnexpected(Exception ex) {
+        log.error("Unexpected error", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected error");
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        log.warn("Rejected request with status {}", status.value());
+        return super.handleExceptionInternal(ex, body, headers, status, request);
     }
 }
