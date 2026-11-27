@@ -1,14 +1,19 @@
 package com.mjpascual.fileguard.util;
 
-import com.opencsv.CSVReaderHeaderAware;
+import com.mjpascual.fileguard.exception.InvalidInputException;
+import com.opencsv.CSVReader;
+import com.opencsv.exceptions.CsvValidationException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,30 +29,47 @@ public class CsvParser {
      * Parses a CSV file from a multipart file upload into a list of maps.
      * Each map represents a row in the CSV, with column headers as keys and cell values as values.
      * The CSV is read using UTF-8 encoding and the first row is treated as the header.
+     * Rows with no content are kept, with an empty value in every column.
      *
      * @param file the multipart file containing the CSV data
      * @return a list of maps, where each map represents a row with column-to-value mappings
-     * @throws RuntimeException if an error occurs during CSV parsing or file reading
+     * @throws InvalidInputException if the file is not a readable CSV with unique headers
      */
     public static List<Map<String, String>> parse(MultipartFile file) {
         try (
                 Reader reader = new BufferedReader(
                         new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8)
-                )
+                );
+                CSVReader csvReader = new CSVReader(reader)
         ) {
-            CSVReaderHeaderAware csvReader = new CSVReaderHeaderAware(reader);
-
             List<Map<String, String>> rows = new ArrayList<>();
-            Map<String, String> row;
+            String[] header = csvReader.readNext();
+            if (header == null) {
+                return rows;
+            }
+            if (Arrays.stream(header).distinct().count() != header.length) {
+                throw new InvalidInputException("CSV header has duplicate column names");
+            }
 
-            while ((row = csvReader.readMap()) != null) {
+            String[] values;
+            while ((values = csvReader.readNext()) != null) {
+                boolean empty = Arrays.stream(values).allMatch(String::isBlank);
+                if (!empty && values.length != header.length) {
+                    throw new InvalidInputException("CSV line " + csvReader.getLinesRead()
+                            + ": expected " + header.length + " fields, found " + values.length);
+                }
+
+                Map<String, String> row = new LinkedHashMap<>();
+                for (int i = 0; i < header.length; i++) {
+                    row.put(header[i], empty ? "" : values[i]);
+                }
                 rows.add(row);
             }
 
             return rows;
 
-        } catch (Exception e) {
-            throw new RuntimeException("Error parsing CSV", e);
+        } catch (IOException | CsvValidationException e) {
+            throw new InvalidInputException("Error parsing CSV", e);
         }
     }
 

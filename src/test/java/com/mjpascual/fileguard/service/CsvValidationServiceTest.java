@@ -1,7 +1,9 @@
 package com.mjpascual.fileguard.service;
 
+import com.mjpascual.fileguard.exception.InvalidInputException;
 import com.mjpascual.fileguard.model.ColumnRule;
 import com.mjpascual.fileguard.model.SchemaOptions;
+import com.mjpascual.fileguard.model.ValidationError;
 import com.mjpascual.fileguard.model.ValidationResult;
 import com.mjpascual.fileguard.model.ValidationSchema;
 import org.junit.jupiter.api.Assertions;
@@ -14,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @SpringBootTest
@@ -90,5 +93,41 @@ class CsvValidationServiceTest {
         ValidationResult result = csvValidationService.validate(file, schema);
 
         Assertions.assertEquals(3, result.getErrors().get(0).getRow());
+    }
+
+    @Test
+    void reportsDuplicateRowsUnlessAllowed() {
+        MultipartFile file = csv("email,price\na@a.com,1\na@a.com,1");
+        Assertions.assertTrue(csvValidationService.validate(file, schema).isValid());
+
+        schema.getOptions().setAllowDuplicates(false);
+        ValidationError error = csvValidationService.validate(file, schema).getErrors().get(0);
+
+        Assertions.assertEquals(2, error.getRow());
+        Assertions.assertEquals("Duplicate of row 1", error.getMessage());
+    }
+
+    @Test
+    void reportsEmptyRowsUnlessAllowed() {
+        MultipartFile file = csv("email,price\na@a.com,1\n\n,\nb@b.com,2");
+
+        ValidationResult rejected = csvValidationService.validate(file, schema);
+        Assertions.assertEquals(List.of(2, 3),
+                rejected.getErrors().stream().map(ValidationError::getRow).toList());
+
+        schema.getOptions().setAllowEmptyRows(true);
+        Assertions.assertTrue(csvValidationService.validate(file, schema).isValid());
+    }
+
+    @Test
+    void rejectsDuplicateHeaderNames() {
+        MultipartFile file = csv("email,email\na,b");
+
+        Assertions.assertThrows(InvalidInputException.class,
+                () -> csvValidationService.validate(file, schema));
+    }
+
+    private static MultipartFile csv(String content) {
+        return new MockMultipartFile("file", "test.csv", "text/csv", content.getBytes());
     }
 }

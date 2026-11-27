@@ -1,6 +1,7 @@
 package com.mjpascual.fileguard.service;
 
 import com.mjpascual.fileguard.model.ColumnRule;
+import com.mjpascual.fileguard.model.SchemaOptions;
 import com.mjpascual.fileguard.model.ValidationError;
 import com.mjpascual.fileguard.model.ValidationResult;
 import com.mjpascual.fileguard.model.ValidationSchema;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -48,7 +50,25 @@ public class CsvValidationService {
         int rowNumber = 1; //Header is 0
         List<ValidationError> errors = new ArrayList<>();
 
+        SchemaOptions options = schema.getOptions() != null ? schema.getOptions() : new SchemaOptions();
+        Map<Map<String, String>, Integer> firstSeen = new HashMap<>();
+
         for (Map<String, String> row : rows) {
+            if (row.values().stream().allMatch(String::isBlank)) {
+                if (!options.isAllowEmptyRows()) {
+                    errors.add(new ValidationError(rowNumber, null, "Empty row"));
+                }
+                rowNumber++;
+                continue;
+            }
+
+            if (!options.isAllowDuplicates()) {
+                Integer original = firstSeen.putIfAbsent(row, rowNumber);
+                if (original != null) {
+                    errors.add(new ValidationError(rowNumber, null, "Duplicate of row " + original));
+                }
+            }
+
             for (Map.Entry<String, ColumnRule> entry : schema.getColumns().entrySet()) {
                 String column = entry.getKey();
                 ColumnRule rule = entry.getValue();
