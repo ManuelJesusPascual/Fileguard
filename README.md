@@ -48,7 +48,7 @@ The service listens on `http://localhost:8080`. Swagger UI is at `http://localho
 
 | Part | Content |
 |---|---|
-| `file` | A UTF-8, comma-separated file with a `.csv` name. The first line is the header |
+| `file` | A UTF-8, comma-separated file (RFC 4180 quoting) with a `.csv` name. The first line is the header |
 | `schema` | The validation schema, as JSON text |
 
 From the repository root (in Windows PowerShell, use `curl.exe`):
@@ -139,7 +139,6 @@ Example error:
 ## Limitations
 
 - Files up to 1 MB (Spring's default, `spring.servlet.multipart.max-file-size`). The whole file is loaded into memory.
-- A backslash in the CSV is read as an escape character, which differs from RFC 4180.
 - No authentication or rate limiting: do not expose it publicly as it is.
 
 ## License

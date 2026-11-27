@@ -2,6 +2,8 @@ package com.mjpascual.fileguard.util;
 
 import com.mjpascual.fileguard.exception.InvalidInputException;
 import com.opencsv.CSVReader;
+import com.opencsv.CSVReaderBuilder;
+import com.opencsv.RFC4180Parser;
 import com.opencsv.exceptions.CsvValidationException;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -40,7 +42,10 @@ public final class CsvParser {
                 BufferedReader reader = new BufferedReader(
                         new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8)
                 );
-                CSVReader csvReader = new CSVReader(reader)
+                // OpenCSV's default parser treats backslash as an escape; RFC 4180 does not.
+                CSVReader csvReader = new CSVReaderBuilder(reader)
+                        .withCSVParser(new RFC4180Parser())
+                        .build()
         ) {
             // Excel writes a byte order mark that would otherwise become part of the first header.
             reader.mark(1);

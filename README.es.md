@@ -48,7 +48,7 @@ El servicio escucha en `http://localhost:8080`. Swagger UI está en `http://loca
 
 | Parte | Contenido |
 |---|---|
-| `file` | Un fichero UTF-8 separado por comas, con nombre `.csv`. La primera línea es la cabecera |
+| `file` | Un fichero UTF-8 separado por comas (comillas según RFC 4180), con nombre `.csv`. La primera línea es la cabecera |
 | `schema` | El esquema de validación, como texto JSON |
 
 Desde la raíz del repositorio (en PowerShell de Windows, usa `curl.exe`):
@@ -139,7 +139,6 @@ Ejemplo de error:
 ## Limitaciones
 
 - Ficheros de hasta 1 MB (valor por defecto de Spring, `spring.servlet.multipart.max-file-size`). El fichero completo se carga en memoria.
-- Una barra invertida en el CSV se interpreta como carácter de escape, a diferencia de RFC 4180.
 - Sin autenticación ni límite de peticiones: no lo expongas públicamente tal como está.
 
 ## Licencia

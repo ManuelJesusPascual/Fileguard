@@ -6,6 +6,7 @@ import com.mjpascual.fileguard.model.SchemaOptions;
 import com.mjpascual.fileguard.model.ValidationError;
 import com.mjpascual.fileguard.model.ValidationResult;
 import com.mjpascual.fileguard.model.ValidationSchema;
+import com.mjpascual.fileguard.util.CsvParser;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -179,6 +180,18 @@ class CsvValidationServiceTest {
 
         schema.getColumns().put("price", null);
         Assertions.assertThrows(InvalidInputException.class, () -> csvValidationService.validate(file, schema));
+    }
+
+    @Test
+    void readsBackslashesAndQuotesAsDefinedByRfc4180() {
+        // CSV content: C:\temp\ , "a\" and "say ""hi"", ok"
+        MultipartFile file = csv("path,quoted,note\nC:\\temp\\,\"a\\\",\"say \"\"hi\"\", ok\"");
+
+        Map<String, String> row = CsvParser.parse(file).getFirst();
+
+        Assertions.assertEquals("C:\\temp\\", row.get("path"));
+        Assertions.assertEquals("a\\", row.get("quoted"));
+        Assertions.assertEquals("say \"hi\", ok", row.get("note"));
     }
 
     private static MultipartFile csv(String content) {
