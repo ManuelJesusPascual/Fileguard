@@ -1,7 +1,8 @@
 package com.mjpascual.fileguard.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 import com.mjpascual.fileguard.model.ValidationError;
 import com.mjpascual.fileguard.model.ValidationResult;
 import com.mjpascual.fileguard.model.ValidationSchema;
@@ -45,7 +46,7 @@ public class ValidationController {
      * @param file the CSV file to validate, uploaded as multipart/form-data
      * @param schemaJson the validation schema as a JSON string, defining rules and constraints
      * @return a ValidationResult object containing validation status and any detected errors
-     * @throws JsonProcessingException if the schema JSON cannot be parsed
+     * @throws JacksonException if the schema JSON cannot be parsed
      */
     @PostMapping(value = "/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ValidationResult validate(
@@ -62,11 +63,13 @@ public class ValidationController {
             }
 
             ObjectMapper mapper = new ObjectMapper();
-            ValidationSchema schema = mapper.readValue(schemaJson, ValidationSchema.class);
+            ValidationSchema schema = mapper.readerFor(ValidationSchema.class)
+                    .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .readValue(schemaJson);
 
             return csvValidationService.validate(file, schema);
 
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             result.setValid(false);
             result.setErrors(List.of(new ValidationError(0, "schema", "Error parsing schema JSON: " + e.getOriginalMessage())));
             return result;
