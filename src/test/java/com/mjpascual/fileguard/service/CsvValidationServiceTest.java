@@ -15,6 +15,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +37,7 @@ class CsvValidationServiceTest {
         ColumnRule priceRule = new ColumnRule();
         priceRule.setRequired(true);
         priceRule.setType("number");
-        priceRule.setMin(0);
+        priceRule.setMin(BigDecimal.ZERO);
 
         Map<String, ColumnRule> columns = new HashMap<>();
         columns.put("email", emailRule);
@@ -125,6 +126,60 @@ class CsvValidationServiceTest {
 
         Assertions.assertThrows(InvalidInputException.class,
                 () -> csvValidationService.validate(file, schema));
+    }
+
+    @Test
+    void ignoresTheByteOrderMark() {
+        MultipartFile file = csv((char) 0xFEFF + "email,price\na@a.com,1");
+
+        Assertions.assertTrue(csvValidationService.validate(file, schema).isValid());
+    }
+
+    @Test
+    void rejectsValuesThatAreNotDecimalNumbers() {
+        MultipartFile file = csv("email,price\na@a.com,NaN\nb@b.com,Infinity");
+
+        Assertions.assertEquals(2, csvValidationService.validate(file, schema).getErrors().size());
+    }
+
+    @Test
+    void comparesDecimalLimitsExactly() {
+        schema.getColumns().get("price").setMin(new BigDecimal("0.10"));
+
+        ValidationResult result = csvValidationService.validate(
+                csv("email,price\na@a.com,0.10\nb@b.com,0.0999999999999999999"), schema);
+
+        Assertions.assertEquals(1, result.getErrors().size());
+        Assertions.assertEquals(2, result.getErrors().getFirst().getRow());
+    }
+
+    @Test
+    void reportsASchemaColumnMissingFromTheCsv() {
+        ValidationResult result = csvValidationService.validate(csv("email\na@a.com"), schema);
+
+        ValidationError error = result.getErrors().getFirst();
+        Assertions.assertEquals(1, result.getErrors().size());
+        Assertions.assertEquals("price", error.getColumn());
+        Assertions.assertEquals(0, error.getRow());
+    }
+
+    @Test
+    void rejectsAnInvalidSchema() {
+        MultipartFile file = csv("email,price\na@a.com,1");
+        ColumnRule price = schema.getColumns().get("price");
+
+        price.setType(null);
+        Assertions.assertThrows(InvalidInputException.class, () -> csvValidationService.validate(file, schema));
+
+        price.setType("date");
+        Assertions.assertThrows(InvalidInputException.class, () -> csvValidationService.validate(file, schema));
+
+        price.setType("number");
+        price.setMax(new BigDecimal("-1"));
+        Assertions.assertThrows(InvalidInputException.class, () -> csvValidationService.validate(file, schema));
+
+        schema.getColumns().put("price", null);
+        Assertions.assertThrows(InvalidInputException.class, () -> csvValidationService.validate(file, schema));
     }
 
     private static MultipartFile csv(String content) {

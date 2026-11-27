@@ -9,7 +9,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,11 +36,17 @@ public class CsvParser {
      */
     public static List<Map<String, String>> parse(MultipartFile file) {
         try (
-                Reader reader = new BufferedReader(
+                BufferedReader reader = new BufferedReader(
                         new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8)
                 );
                 CSVReader csvReader = new CSVReader(reader)
         ) {
+            // Excel writes a byte order mark that would otherwise become part of the first header.
+            reader.mark(1);
+            if (reader.read() != 0xFEFF) {
+                reader.reset();
+            }
+
             List<Map<String, String>> rows = new ArrayList<>();
             String[] header = csvReader.readNext();
             if (header == null) {

@@ -1,5 +1,6 @@
 package com.mjpascual.fileguard.service;
 
+import com.mjpascual.fileguard.exception.InvalidInputException;
 import com.mjpascual.fileguard.model.ColumnRule;
 import com.mjpascual.fileguard.model.SchemaOptions;
 import com.mjpascual.fileguard.model.ValidationError;
@@ -12,6 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,21 +36,28 @@ public class CsvValidationService {
      * @param file the multipart file containing the CSV data to validate
      * @param schema the validation schema containing column rules and constraints
      * @return a ValidationResult containing the validation status and list of errors found
-     * @throws RuntimeException if the CSV file is empty
+     * @throws InvalidInputException if the schema or the CSV cannot be validated
      */
     public ValidationResult validate(MultipartFile file, ValidationSchema schema) {
 
+        checkSchema(schema);
+
         List<Map<String, String>> rows = CsvParser.parse(file);
 
-        if(rows.isEmpty()){
-            throw new RuntimeException("Empty CSV");
-        }
-        if(schema.getColumns() == null || isEmpty(schema.getColumns())){
-            throw new RuntimeException("Empty CSV");
+        if (rows.isEmpty()) {
+            throw new InvalidInputException("CSV has no data rows");
         }
 
         int rowNumber = 1; //Header is 0
         List<ValidationError> errors = new ArrayList<>();
+
+        Map<String, ColumnRule> columns = new LinkedHashMap<>(schema.getColumns());
+        for (String column : schema.getColumns().keySet()) {
+            if (!rows.getFirst().containsKey(column)) {
+                errors.add(new ValidationError(0, column, "Column not found in CSV header"));
+                columns.remove(column);
+            }
+        }
 
         SchemaOptions options = schema.getOptions() != null ? schema.getOptions() : new SchemaOptions();
         Map<Map<String, String>, Integer> firstSeen = new HashMap<>();
@@ -69,7 +78,7 @@ public class CsvValidationService {
                 }
             }
 
-            for (Map.Entry<String, ColumnRule> entry : schema.getColumns().entrySet()) {
+            for (Map.Entry<String, ColumnRule> entry : columns.entrySet()) {
                 String column = entry.getKey();
                 ColumnRule rule = entry.getValue();
 
@@ -88,9 +97,20 @@ public class CsvValidationService {
         }
 
         return new ValidationResult(errors.isEmpty(), errors);
-
-
     }
 
-
+    private static void checkSchema(ValidationSchema schema) {
+        if (schema == null || isEmpty(schema.getColumns())) {
+            throw new InvalidInputException("Schema must define at least one column");
+        }
+        schema.getColumns().forEach((column, rule) -> {
+            if (rule == null || rule.getType() == null || !CsvUtil.SUPPORTED_TYPES.contains(rule.getType())) {
+                throw new InvalidInputException("Column '" + column + "' needs a type, one of "
+                        + CsvUtil.SUPPORTED_TYPES);
+            }
+            if (rule.getMin() != null && rule.getMax() != null && rule.getMin().compareTo(rule.getMax()) > 0) {
+                throw new InvalidInputException("Column '" + column + "' has min greater than max");
+            }
+        });
+    }
 }

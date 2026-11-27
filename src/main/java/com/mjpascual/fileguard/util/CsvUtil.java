@@ -4,7 +4,9 @@ import com.mjpascual.fileguard.model.ColumnRule;
 import com.mjpascual.fileguard.model.ValidationError;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Utility class for CSV data validation operations.
@@ -13,6 +15,8 @@ import java.util.List;
  */
 @Component
 public class CsvUtil {
+
+    public static final Set<String> SUPPORTED_TYPES = Set.of("string", "number", "integer", "email");
 
     /**
      * Validates a cell value against its column rule definition.
@@ -38,13 +42,11 @@ public class CsvUtil {
                     break;
 
                 case "number":
-                    Double.parseDouble(value);
-                    validateMinMax(Double.parseDouble(value), rule, rowNumber, column, errors);
+                    validateMinMax(new BigDecimal(value.strip()), rule, rowNumber, column, errors);
                     break;
 
                 case "integer":
-                    Integer.parseInt(value);
-                    validateMinMax(Integer.parseInt(value), rule, rowNumber, column, errors);
+                    validateMinMax(BigDecimal.valueOf(Integer.parseInt(value)), rule, rowNumber, column, errors);
                     break;
 
                 case "email":
@@ -83,12 +85,12 @@ public class CsvUtil {
      * @param column the column name being validated
      * @param errors the list to which range validation errors will be added
      */
-    private static void validateMinMax(Number value, ColumnRule rule, int rowNumber, String column, List<ValidationError> errors) {
-        if (rule.getMin() != null && value.doubleValue() < rule.getMin()) {
+    private static void validateMinMax(BigDecimal value, ColumnRule rule, int rowNumber, String column, List<ValidationError> errors) {
+        if (rule.getMin() != null && value.compareTo(rule.getMin()) < 0) {
             errors.add(new ValidationError(rowNumber, column, "Value less than the minimum allowed"));
         }
 
-        if (rule.getMax() != null && value.doubleValue() > rule.getMax()) {
+        if (rule.getMax() != null && value.compareTo(rule.getMax()) > 0) {
             errors.add(new ValidationError(rowNumber, column, "Value greater than the maximum allowed"));
         }
     }
