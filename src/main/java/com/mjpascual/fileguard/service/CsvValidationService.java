@@ -96,7 +96,7 @@ public class CsvValidationService {
                 }
 
                 // type validation
-               CsvUtil.validateType(value, rule, rowNumber, column, errors);
+                CsvUtil.validateType(value, rule, rowNumber, column, errors);
             }
             rowNumber++;
         }

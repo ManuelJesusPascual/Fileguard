@@ -14,7 +14,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
@@ -53,7 +52,7 @@ class CsvValidationServiceTest {
     }
 
     @Test
-    void testCsvCorrecto() throws IOException {
+    void acceptsAValidCsv() {
         String csv = "email,price\n" +
                      "test@test.com,10\n" +
                      "hola@hola.com,5";
@@ -68,7 +67,7 @@ class CsvValidationServiceTest {
     }
 
     @Test
-    void testCsvConErrores() throws IOException {
+    void reportsEveryInvalidValue() {
         String csv = "email,price\n" +
                      "bademail,-5\n" +
                      ",10";

@@ -3,7 +3,6 @@ package com.mjpascual.fileguard.util;
 import com.mjpascual.fileguard.exception.InvalidInputException;
 import com.opencsv.CSVReader;
 import com.opencsv.exceptions.CsvValidationException;
-import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.BufferedReader;
@@ -22,8 +21,10 @@ import java.util.Map;
  * This parser uses OpenCSV to read CSV files with headers and converts
  * each row into a map where keys are column names and values are cell contents.
  */
-@Component
-public class CsvParser {
+public final class CsvParser {
+
+    private CsvParser() {
+    }
     /**
      * Parses a CSV file from a multipart file upload into a list of maps.
      * Each map represents a row in the CSV, with column headers as keys and cell values as values.

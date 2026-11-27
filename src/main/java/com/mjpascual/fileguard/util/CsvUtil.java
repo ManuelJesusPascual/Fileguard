@@ -2,21 +2,21 @@ package com.mjpascual.fileguard.util;
 
 import com.mjpascual.fileguard.model.ColumnRule;
 import com.mjpascual.fileguard.model.ValidationError;
-import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Utility class for CSV data validation operations.
  * Provides methods to validate cell values against column rules including
  * type checking, range validation, and format verification.
  */
-@Component
-public class CsvUtil {
+public final class CsvUtil {
 
-    public static final Set<String> SUPPORTED_TYPES = Set.of("string", "number", "integer", "email");
+    private CsvUtil() {
+    }
+
+    public static final List<String> SUPPORTED_TYPES = List.of("string", "integer", "number", "email");
 
     /**
      * Validates a cell value against its column rule definition.
