@@ -81,4 +81,14 @@ class CsvValidationServiceTest {
         Assertions.assertTrue(result.getErrors().stream()
                 .anyMatch(e -> e.getColumn().equals("price")));
     }
+
+    @Test
+    void reportsTheDataRowNumberOfEachError() {
+        String csv = "email,price\na@a.com,1\nb@b.com,2\n,3";
+        MultipartFile file = new MockMultipartFile("file", "test.csv", "text/csv", csv.getBytes());
+
+        ValidationResult result = csvValidationService.validate(file, schema);
+
+        Assertions.assertEquals(3, result.getErrors().get(0).getRow());
+    }
 }

@@ -63,8 +63,8 @@ public class CsvValidationService {
 
                 // type validation
                CsvUtil.validateType(value, rule, rowNumber, column, errors);
-                rowNumber++;
             }
+            rowNumber++;
         }
 
         return new ValidationResult(errors.isEmpty(), errors);
